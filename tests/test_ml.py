@@ -195,6 +195,23 @@ def test_train_cli_accepts_sagemaker_train_argument(splits, tmp_path):
     assert json.loads((model / "model_metadata.json").read_text())["model_type"] == "dummy"
 
 
+def test_train_cli_writes_model_archive(splits, tmp_path):
+    """Processing-job training: train.py packs model.tar.gz itself, in the layout evaluate.py reads."""
+    tr, te = splits
+    data = tmp_path / "train"
+    data.mkdir()
+    tr.to_csv(data / "train.csv", index=False)
+    archive = tmp_path / "out" / "model.tar.gz"
+    subprocess.run([sys.executable, os.path.join(ROOT, "src", "ml", "train.py"),
+                    "--train-dir", str(data), "--model-dir", str(tmp_path / "work"),
+                    "--archive", str(archive), "--model-type", "dummy", "--model-version", "v-proc"],
+                   check=True, capture_output=True)
+    with tarfile.open(archive) as tar:
+        assert sorted(tar.getnames()) == ["model-version.txt", "model.joblib", "model_metadata.json"]
+    model, meta = evaluate.load_model(str(archive.parent))
+    assert evaluate.evaluate(model, meta, te.copy())["modelVersion"] == "v-proc"
+
+
 def test_evaluate_reads_model_archive_from_read_only_folder(splits, tmp_path):
     tr, te = splits
     model, meta, _ = fit_and_score("dummy", tr, te)
@@ -265,7 +282,8 @@ def test_startup_probe_is_valid(served):
 
 # ---------- pipeline definition ----------
 
-def test_pipeline_definition_has_gate_from_release_criteria():
+@pytest.mark.parametrize("mode, train_type", [("processing", "Processing"), ("training", "Training")])
+def test_pipeline_definition_has_gate_from_release_criteria(mode, train_type):
     spec = importlib.util.spec_from_file_location(
         "pipeline_definition", os.path.join(ROOT, "scripts", "pipeline-definition.py"))
     pd_mod = importlib.util.module_from_spec(spec)
@@ -273,10 +291,13 @@ def test_pipeline_definition_has_gate_from_release_criteria():
     minimums = pd_mod.load_minimums(os.path.join(ROOT, "config", "release_criteria.yaml"))
     definition = pd_mod.build("bucket", "s3://bucket/raw-data/x/", "train@sha256:a", "serve@sha256:b",
                               "arn:aws:iam::123456789012:role/r", "student-risk-registry", "v1",
-                              "ml.t3.large", "ml.t3.medium", "ml.t2.medium", minimums)
-    json.dumps(definition)                                   # must be plain JSON
+                              "ml.t3.large", "ml.t3.medium", "ml.t2.medium", minimums, training_mode=mode)
+    text = json.dumps(definition)                            # must be plain JSON
     steps = {s["Name"]: s for s in definition["Steps"]}
     assert list(steps) == ["PrepareData", "TrainModel", "EvaluateModel", "CheckReleaseCriteria"]
+    assert steps["TrainModel"]["Type"] == train_type
+    assert "Steps.TrainModel." in json.dumps(steps["EvaluateModel"])   # evaluation waits for training
+    assert "Steps.TrainModel." in text.split('"RegisterCandidate"')[1]  # registry gets the trained model
     params = {p["Name"]: p["DefaultValue"] for p in definition["Parameters"]}
     for metric, name in pd_mod.GATE.items():
         assert params[name] == CRITERIA[metric]["min"]

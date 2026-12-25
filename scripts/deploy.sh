@@ -2,8 +2,11 @@
 # Build and push the images, upload OULAD, create the AWS stacks and start one pipeline run.
 # Adapted from the workshop's scripts/deploy.sh (MIT; see THIRD_PARTY_NOTICES.md).
 # Changed: stack name, sha256sum (Ubuntu) instead of shasum (macOS), the five raw OULAD files
-# instead of complaints.csv, release criteria read from config/release_criteria.yaml, and an
-# optional MODEL_TYPE for the gate demonstration.
+# instead of complaints.csv, release criteria read from config/release_criteria.yaml, an
+# optional MODEL_TYPE for the gate demonstration, and TRAINING_MODE:
+#   processing (default)  train.py runs as a Processing job; works on new accounts whose
+#                         SageMaker training-job quota is 0
+#   training              a SageMaker Training job, as in the workshop (needs training quota)
 #
 #   bash scripts/deploy.sh v1-lightgbm              # release candidate
 #   MODEL_TYPE=dummy bash scripts/deploy.sh v1-gate-check-dummy   # must be rejected by the gate
@@ -20,6 +23,12 @@ if [[ ! "$model_type" =~ ^(lightgbm|logreg|dummy)$ ]]; then
   echo "MODEL_TYPE must be lightgbm, logreg or dummy." >&2
   exit 2
 fi
+training_mode="${TRAINING_MODE:-processing}"
+case "$training_mode" in
+  processing) default_training_type=ml.t3.large ;;
+  training) default_training_type=ml.m5.xlarge ;;
+  *) echo "TRAINING_MODE must be processing or training." >&2; exit 2 ;;
+esac
 : "${AWS_PROFILE:?Set AWS_PROFILE to your AWS CLI profile (for example student-risk)}"
 : "${AWS_REGION:?Set AWS_REGION (for example us-east-1)}"
 : "${AWS_ACCOUNT_ID:?Set AWS_ACCOUNT_ID to your 12-digit AWS account ID}"
@@ -105,10 +114,10 @@ definition=$(mktemp "${TMPDIR:-/tmp}/student-risk-pipeline.XXXXXX")
 trap 'rm -f -- "$definition"' EXIT
 "$python" scripts/pipeline-definition.py "$bucket" "$raw_uri" "$training_image" \
   "$serving_image" "$job_role" "$registry_stack" "$version" \
-  "${TRAINING_INSTANCE_TYPE:-ml.t3.large}" \
+  "${TRAINING_INSTANCE_TYPE:-$default_training_type}" \
   "${PROCESSING_INSTANCE_TYPE:-ml.t3.medium}" \
   "${SERVING_INSTANCE_TYPE:-ml.t2.medium}" \
-  config/release_criteria.yaml > "$definition"
+  config/release_criteria.yaml "$training_mode" > "$definition"
 definition_digest=$(sha256sum "$definition" | cut -d ' ' -f 1)
 definition_key="pipelines/$version/$definition_digest.json"
 aws s3 cp "$definition" "s3://$bucket/$definition_key" --only-show-errors
@@ -119,8 +128,8 @@ aws cloudformation deploy --template-file pipeline.yaml --stack-name "$pipeline_
   --parameter-overrides "ArtifactBucket=$bucket" "DefinitionKey=$definition_key" \
   "JobRoleArn=$job_role" "PackageGroup=$registry_stack" "ImageRepositoryName=$repository_name"
 
-printf 'Studio domain: %s\nStudio profile: model-approver\nPipeline: %s\nModel type: %s\n' \
-  "$studio_stack" "$pipeline_stack" "$model_type"
+printf 'Studio domain: %s\nStudio profile: model-approver\nPipeline: %s\nModel type: %s\nTraining: %s job\n' \
+  "$studio_stack" "$pipeline_stack" "$model_type" "$training_mode"
 aws sagemaker start-pipeline-execution --pipeline-name "$pipeline_stack" \
   --pipeline-execution-description "Candidate $version ($model_type)" \
   --pipeline-parameters "Name=ModelType,Value=$model_type" \

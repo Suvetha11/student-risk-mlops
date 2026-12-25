@@ -14,7 +14,7 @@ Every adapted file says so in its header and lists what was changed for this pro
 | `Dockerfile` | `Dockerfile` | Python 3.14, LightGBM's OpenMP library, student-risk scripts |
 | `src/ml/serve.py` | `src/serve.py` | Prediction logic from `src/ml/inference.py` (student features, top factors) |
 | `scripts/deploy.sh` | `scripts/deploy.sh` | Stack name, OULAD upload, criteria from `config/release_criteria.yaml`, `MODEL_TYPE` |
-| `scripts/pipeline-definition.py` | `scripts/pipeline-definition.py` | New PrepareData step, three-metric gate, `ModelType` parameter |
+| `scripts/pipeline-definition.py` | `scripts/pipeline-definition.py` | New PrepareData step, three-metric gate, `ModelType` parameter, training as a Processing job when there is no training quota |
 | `scripts/deploy-approved.sh` | `scripts/deploy-approved.sh` | Student request, new unsigned-request check |
 | `scripts/setup-github-iam.sh` | `scripts/setup-github-iam.sh` | Stack name and messages |
 | `scripts/smoke-containers.sh` | `scripts/smoke-containers.sh` | Fabricated OULAD data, prepare step, student checks |

@@ -69,6 +69,17 @@ Before the first run, check that **SageMaker AI → Domains** is empty (delete a
 bash scripts/deploy.sh v1-lightgbm
 ```
 
+Training runs as a **Processing job** by default (`TRAINING_MODE=processing`), because new AWS accounts
+often have a SageMaker *training-job* quota of 0 while Processing jobs are allowed. Check with:
+
+```bash
+aws service-quotas list-service-quotas --service-code sagemaker \
+  --query 'Quotas[?Value>`0` && contains(QuotaName,`training job usage`)].[QuotaName,Value]' --output table
+```
+
+If that lists `ml.m5.xlarge`, you can use a real Training job instead: `TRAINING_MODE=training`.
+Both run the same image and `train.py` and produce the same `model.tar.gz`.
+
 The script creates the stacks `student-risk-assets` (S3, ECR, job role), `student-risk-studio`,
 `student-risk-registry` and `student-risk-pipeline`, pushes the two images, uploads OULAD once, and
 prints a **pipeline execution ARN**. A run takes about 10–20 minutes.

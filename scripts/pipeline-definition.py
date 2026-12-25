@@ -7,10 +7,14 @@ Changed for this project:
   * NEW PrepareData step: builds the day-70 features from the five raw OULAD files.
   * The gate checks three metrics, and their defaults come from config/release_criteria.yaml.
   * NEW ModelType parameter, so a deliberately weak model (dummy) can be run to show the gate rejecting it.
+  * NEW training mode. "processing" (default) runs train.py as a Processing job, for accounts whose
+    SageMaker training-job quota is 0 (new accounts often are); train.py then writes model.tar.gz
+    itself. "training" uses a SageMaker Training job, as in the workshop. Both use the same image and
+    produce the same model.tar.gz, so evaluation, the gate, the registry and deployment are unchanged.
 
 Usage (called by scripts/deploy.sh):
   python scripts/pipeline-definition.py BUCKET RAW_DATA_URI TRAINING_IMAGE SERVING_IMAGE JOB_ROLE \
-      PACKAGE_GROUP VERSION TRAINING_TYPE PROCESSING_TYPE SERVING_TYPE CRITERIA_YAML
+      PACKAGE_GROUP VERSION TRAINING_TYPE PROCESSING_TYPE SERVING_TYPE CRITERIA_YAML [TRAINING_MODE]
 """
 import json
 import sys
@@ -18,6 +22,8 @@ import sys
 import yaml
 
 # Gate metric -> pipeline parameter name. Each one must be in config/release_criteria.yaml.
+TRAINING_MODES = ("processing", "training")
+
 GATE = {
     "at_risk_recall": "MinAtRiskRecall",
     "macro_f1": "MinMacroF1",
@@ -35,7 +41,9 @@ def load_minimums(path):
 
 
 def build(bucket, raw_uri, training_image, serving_image, job_role, package_group, version,
-          training_type, processing_type, serving_type, minimums):
+          training_type, processing_type, serving_type, minimums, training_mode="processing"):
+    if training_mode not in TRAINING_MODES:
+        raise SystemExit(f"training mode must be one of {TRAINING_MODES}")
     execution_id = {"Get": "Execution.PipelineExecutionId"}
 
     def s3_under(prefix, *rest):
@@ -62,8 +70,8 @@ def build(bucket, raw_uri, training_image, serving_image, job_role, package_grou
     def prepared(name):
         return {"Get": f"Steps.PrepareData.ProcessingOutputConfig.Outputs['{name}'].S3Output.S3Uri"}
 
-    model_uri = {"Get": "Steps.TrainModel.ModelArtifacts.S3ModelArtifacts"}
     report_uri = s3_under("evaluation-output", "evaluation.json")
+    train_env = {"MODEL_VERSION": version, "MODEL_TYPE": {"Get": "Parameters.ModelType"}}
 
     # NEW: PrepareData turns the raw OULAD files into train.csv and test.csv (split by student).
     prepare = {
@@ -93,30 +101,61 @@ def build(bucket, raw_uri, training_image, serving_image, job_role, package_grou
         },
     }
 
-    training = {
-        "Name": "TrainModel",
-        "Type": "Training",
-        "Arguments": {
-            "RoleArn": job_role,
-            "AlgorithmSpecification": {"TrainingImage": training_image, "TrainingInputMode": "File"},
-            "InputDataConfig": [{
-                "ChannelName": "train",
-                "DataSource": {"S3DataSource": {
-                    "S3DataType": "S3Prefix",
-                    "S3Uri": prepared("train"),
-                    "S3DataDistributionType": "FullyReplicated",
-                }},
-            }],
-            "OutputDataConfig": {"S3OutputPath": f"s3://{bucket}/training-output"},
-            "ResourceConfig": {"InstanceType": training_type, "InstanceCount": 1, "VolumeSizeInGB": 10},
-            "StoppingCondition": {"MaxRuntimeInSeconds": 1800},
-            "Environment": {
-                "MODEL_VERSION": version,
-                "MODEL_TYPE": {"Get": "Parameters.ModelType"},
+    if training_mode == "training":
+        # Workshop design: a SageMaker Training job; SageMaker packs /opt/ml/model into model.tar.gz.
+        model_uri = {"Get": "Steps.TrainModel.ModelArtifacts.S3ModelArtifacts"}
+        model_prefix = model_uri
+        training = {
+            "Name": "TrainModel",
+            "Type": "Training",
+            "Arguments": {
+                "RoleArn": job_role,
+                "AlgorithmSpecification": {"TrainingImage": training_image, "TrainingInputMode": "File"},
+                "InputDataConfig": [{
+                    "ChannelName": "train",
+                    "DataSource": {"S3DataSource": {
+                        "S3DataType": "S3Prefix",
+                        "S3Uri": prepared("train"),
+                        "S3DataDistributionType": "FullyReplicated",
+                    }},
+                }],
+                "OutputDataConfig": {"S3OutputPath": f"s3://{bucket}/training-output"},
+                "ResourceConfig": {"InstanceType": training_type, "InstanceCount": 1, "VolumeSizeInGB": 10},
+                "StoppingCondition": {"MaxRuntimeInSeconds": 1800},
+                "Environment": train_env,
+                "EnableNetworkIsolation": True,
             },
-            "EnableNetworkIsolation": True,
-        },
-    }
+        }
+    else:
+        # NEW: the same train.py as a Processing job; it writes model.tar.gz to the output folder.
+        model_prefix = {"Get": "Steps.TrainModel.ProcessingOutputConfig.Outputs['model'].S3Output.S3Uri"}
+        model_uri = {"Std:Join": {"On": "/", "Values": [model_prefix, "model.tar.gz"]}}
+        training = {
+            "Name": "TrainModel",
+            "Type": "Processing",
+            "Arguments": {
+                "RoleArn": job_role,
+                "AppSpecification": {
+                    "ImageUri": training_image,
+                    "ContainerEntrypoint": ["python", "/opt/program/train.py"],
+                    "ContainerArguments": [
+                        "--train-dir", "/opt/ml/processing/train",
+                        "--model-dir", "/opt/ml/processing/work",
+                        "--archive", "/opt/ml/processing/model/model.tar.gz",
+                    ],
+                },
+                "Environment": train_env,
+                "ProcessingInputs": [processing_input("train", prepared("train"))],
+                "ProcessingResources": {
+                    "ClusterConfig": {"InstanceCount": 1, "InstanceType": training_type, "VolumeSizeInGB": 10}
+                },
+                "ProcessingOutputConfig": {"Outputs": [
+                    processing_output("model", "/opt/ml/processing/model", s3_under("training-output")),
+                ]},
+                "NetworkConfig": {"EnableNetworkIsolation": True},
+                "StoppingCondition": {"MaxRuntimeInSeconds": 1800},
+            },
+        }
 
     evaluation = {
         "Name": "EvaluateModel",
@@ -137,7 +176,7 @@ def build(bucket, raw_uri, training_image, serving_image, job_role, package_grou
                     "--out-dir", "/opt/ml/processing/evaluation",
                 ],
             },
-            "ProcessingInputs": [processing_input("model", model_uri), processing_input("test", prepared("test"))],
+            "ProcessingInputs": [processing_input("model", model_prefix), processing_input("test", prepared("test"))],
             "ProcessingResources": {
                 "ClusterConfig": {"InstanceCount": 1, "InstanceType": processing_type, "VolumeSizeInGB": 10}
             },
@@ -217,10 +256,11 @@ def build(bucket, raw_uri, training_image, serving_image, job_role, package_grou
 
 
 def main(argv):
-    if len(argv) != 11:
+    if len(argv) not in (11, 12):
         raise SystemExit(__doc__)
-    *args, criteria_path = argv
-    print(json.dumps(build(*args, minimums=load_minimums(criteria_path)), indent=2))
+    args, criteria_path = argv[:10], argv[10]
+    mode = argv[11] if len(argv) == 12 else "processing"
+    print(json.dumps(build(*args, minimums=load_minimums(criteria_path), training_mode=mode), indent=2))
 
 
 if __name__ == "__main__":

@@ -42,16 +42,22 @@ docker run --rm --platform linux/amd64 --network none --entrypoint python \
   "$training_image" /opt/program/prepare.py \
   --raw-dir /opt/ml/processing/input --out-dir /opt/ml/processing/output
 
-echo "3/5 TrainModel (as the Training job runs it)"
+echo "3/5 TrainModel, both ways the pipeline can run it"
+# As a Training job (TRAINING_MODE=training): SageMaker starts the image with "train".
 docker run --rm --platform linux/amd64 --network none \
   --mount "type=bind,source=$scratch/processed/train,target=/opt/ml/input/data/train,readonly" \
   --mount "type=bind,source=$scratch/model,target=/opt/ml/model" \
   --env MODEL_VERSION=ci-smoke --env MODEL_TYPE=lightgbm \
   "$training_image" train
+# As a Processing job (TRAINING_MODE=processing, the default): train.py writes model.tar.gz itself.
+docker run --rm --platform linux/amd64 --network none --entrypoint python \
+  --mount "type=bind,source=$scratch/processed/train,target=/opt/ml/processing/train,readonly" \
+  --mount "type=bind,source=$scratch/archive,target=/opt/ml/processing/model" \
+  --env MODEL_VERSION=ci-smoke --env MODEL_TYPE=lightgbm \
+  "$training_image" /opt/program/train.py --train-dir /opt/ml/processing/train \
+  --model-dir /opt/ml/processing/work --archive /opt/ml/processing/model/model.tar.gz
 
-echo "4/5 EvaluateModel (as the Processing job runs it)"
-tar -czf "$scratch/archive/model.tar.gz" -C "$scratch/model" \
-  model.joblib model_metadata.json model-version.txt
+echo "4/5 EvaluateModel (as the Processing job runs it), on the archive from the Processing-job training"
 docker run --rm --platform linux/amd64 --network none --entrypoint python \
   --mount "type=bind,source=$scratch/archive,target=/opt/ml/processing/model,readonly" \
   --mount "type=bind,source=$scratch/processed/test,target=/opt/ml/processing/test,readonly" \

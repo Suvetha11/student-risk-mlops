@@ -11,6 +11,7 @@ SageMaker:  the training image's entry point. SageMaker starts it as "train.py t
 import argparse
 import json
 import os
+import tarfile
 from datetime import datetime, timezone
 
 import joblib
@@ -53,6 +54,10 @@ def parse_args():
     # missing an at-risk student costs more than one extra tutor check-in.
     p.add_argument("--threshold", type=float, default=float(os.environ.get("DECISION_THRESHOLD", "0.40")))
     p.add_argument("--model-version", default=os.environ.get("MODEL_VERSION", "local"))
+    # NEW (26): when training runs as a Processing job (accounts with no training-job quota),
+    # nothing packs the model for us, so train.py writes model.tar.gz itself.
+    p.add_argument("--archive", default=os.environ.get("MODEL_ARCHIVE"),
+                   help="Also write model.tar.gz to this path (same layout as a SageMaker Training job).")
     # CHANGED (22): SageMaker adds the word "train" when it starts a custom container; ignore it.
     args, _ = p.parse_known_args()
     return args
@@ -119,6 +124,11 @@ def main():
     # release answered (the workshop's modelVersion check after deployment and rollback).
     with open(os.path.join(args.model_dir, "model-version.txt"), "w") as fh:
         fh.write(args.model_version + "\n")
+    if args.archive:
+        os.makedirs(os.path.dirname(os.path.abspath(args.archive)), exist_ok=True)
+        with tarfile.open(args.archive, "w:gz") as tar:
+            for name in ("model.joblib", "model_metadata.json", "model-version.txt"):
+                tar.add(os.path.join(args.model_dir, name), arcname=name)
     print(json.dumps(metadata, indent=2))
 
 
