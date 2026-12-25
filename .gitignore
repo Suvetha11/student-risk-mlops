@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- Secrets: never commit ----
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.key
+credentials*.csv
+*_accessKeys.csv
+
+# ---- Project data, models and outputs ----
+data/raw/
+data/processed/
+models/
+reports/
+*.joblib

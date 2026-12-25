@@ -1,0 +1,28 @@
+# Release criteria for the early student-risk model.
+# A model is registered only if it meets EVERY minimum below.
+# The SageMaker pipeline passes the same numbers as pipeline parameters (MinRecall, MinMacroF1, MinAUC).
+#
+# Set from the corrected data (26,069 enrolments still registered at day 70; 41% at risk), scored on the
+# held-out test set (5,189 enrolments, split by student) at the 0.40 decision threshold:
+#   LightGBM            recall 0.77   macro-F1 0.75   AUC 0.84   -> passes (the deployed model)
+#   Logistic regression recall 0.78   macro-F1 0.74   AUC 0.84   -> also passes; LightGBM kept for its higher F1 and AUC
+#   Dummy (guessing)    recall 0.42   macro-F1 0.51   AUC 0.51   -> rejected (the failure test)
+# Rerun and check these numbers before submission; update them here if the data or features change.
+
+criteria:
+  at_risk_recall:
+    min: 0.72
+    why: >
+      Main criterion. A missed at-risk student gets no outreach and may withdraw before anyone notices,
+      so the model must find at least 72% of at-risk students. The 0.40 decision threshold favours
+      recall over precision for this reason.
+  macro_f1:
+    min: 0.72
+    why: >
+      Stops a model from reaching high recall by flagging almost everyone, which would bury tutors in
+      false alarms. Macro-F1 weights the at-risk and not-at-risk classes equally.
+  roc_auc:
+    min: 0.80
+    why: >
+      Checks ranking quality across all thresholds, so the result does not depend on the single 0.40
+      cut-off. 0.80 is well above guessing (0.50) and leaves a margin below the current model (0.84).

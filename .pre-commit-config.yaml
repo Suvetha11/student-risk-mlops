@@ -1,0 +1,7 @@
+# Scans every commit for secrets before it is created.
+# Setup (once):  pip install pre-commit  ->  pre-commit autoupdate  ->  pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.0.0          # placeholder: `pre-commit autoupdate` replaces it with the latest release
+    hooks:
+      - id: gitleaks
