@@ -1,0 +1,9 @@
+# Adapted from rav94/sagemaker-ai-signal-to-action-workshop (MIT; see THIRD_PARTY_NOTICES.md).
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Model registry group for student-risk releases
+Resources:
+  StudentRiskModelPackageGroup:
+    Type: AWS::SageMaker::ModelPackageGroup
+    Properties:
+      ModelPackageGroupName: !Ref AWS::StackName
+      ModelPackageGroupDescription: Versioned early student-risk models (LightGBM on OULAD); approve before deployment

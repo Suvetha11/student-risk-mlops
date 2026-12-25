@@ -1,12 +1,12 @@
-"""Serving code for the SageMaker scikit-learn container.
+"""Prediction logic for the serving container: load, check input, predict, format.
 
-NEW file. SageMaker calls model_fn once at start-up, then input_fn, predict_fn and
-output_fn for every request.
+NEW file. serve.py (the HTTP server) calls model_fn once at start-up, then input_fn,
+predict_fn and output_fn for every request.
 
 Request body (application/json), one student or several:
     {"instances": [{"code_module": "BBB", "code_presentation": "2014J", ..., "early_avg_score": 41.5}]}
 Response:
-    {"model_version": "3", "model_type": "lightgbm",
+    {"modelVersion": "v1-lightgbm", "model_type": "lightgbm",
      "predictions": [{"risk_probability": 0.81, "at_risk": true,
                       "top_factors": [{"feature": "early_missed_submissions", "label": "...", "value": 2}]}]}
 """
@@ -130,8 +130,9 @@ def predict_fn(X, model_bundle):
 def output_fn(predictions, accept="application/json"):
     meta = _CACHE["meta"] if _CACHE else {}
     body = {
-        # deploy.py sets MODEL_VERSION to the registry version; locally it falls back to the training job.
-        "model_version": os.environ.get("MODEL_VERSION", meta.get("training_job", "unknown")),
+        # The release label written by train.py (model-version.txt); scripts/deploy-approved.sh
+        # checks it after every deployment and rollback.
+        "modelVersion": os.environ.get("MODEL_VERSION", meta.get("model_version", "unknown")),
         "model_type": meta.get("model_type", "unknown"),
         "predictions": predictions,
     }

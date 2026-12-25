@@ -5,7 +5,8 @@ tuned LightGBM parameters found there. Blocks marked CHANGED or NEW differ from
 the notebook.
 
 Laptop:     python src/ml/train.py --train-dir data/processed/train --model-dir models --model-type lightgbm
-SageMaker:  run as the entry point of the SKLearn estimator; paths come from SM_* variables.
+SageMaker:  the training image's entry point. SageMaker starts it as "train.py train"; the
+            Dockerfile sets SM_CHANNEL_TRAIN and SM_MODEL_DIR to the standard /opt/ml paths.
 """
 import argparse
 import json
@@ -39,16 +40,22 @@ LGBM_PARAMS = dict(
 
 def parse_args():
     # NEW (17): SageMaker passes hyperparameters as arguments and data paths as SM_* variables.
+    # CHANGED (22): settings can also come from environment variables, because the custom training
+    # image gets them from the pipeline (MODEL_TYPE is a pipeline parameter, MODEL_VERSION the release label).
     p = argparse.ArgumentParser()
-    p.add_argument("--model-type", default="lightgbm", choices=["lightgbm", "logreg", "dummy"])
+    p.add_argument("--model-type", default=os.environ.get("MODEL_TYPE", "lightgbm"),
+                   choices=["lightgbm", "logreg", "dummy"])
     p.add_argument("--train-dir", default=os.environ.get("SM_CHANNEL_TRAIN", "data/processed/train"))
     p.add_argument("--model-dir", default=os.environ.get("SM_MODEL_DIR", "models"))
     p.add_argument("--git-commit", default=os.environ.get("GIT_COMMIT", "unknown"))
     # NEW (21): decision threshold is a setting. 0.40 was chosen on a validation split of the TRAINING data
     # (test set untouched): recall rose from about 0.70 to 0.77 for a 0.016 drop in macro-F1, because
     # missing an at-risk student costs more than one extra tutor check-in.
-    p.add_argument("--threshold", type=float, default=0.40)
-    return p.parse_args()
+    p.add_argument("--threshold", type=float, default=float(os.environ.get("DECISION_THRESHOLD", "0.40")))
+    p.add_argument("--model-version", default=os.environ.get("MODEL_VERSION", "local"))
+    # CHANGED (22): SageMaker adds the word "train" when it starts a custom container; ignore it.
+    args, _ = p.parse_known_args()
+    return args
 
 
 def feature_columns(df):
@@ -104,9 +111,14 @@ def main():
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "train_rows": int(len(df)),
         "threshold": args.threshold,
+        "model_version": args.model_version,
     }
     with open(os.path.join(args.model_dir, "model_metadata.json"), "w") as fh:
         json.dump(metadata, fh, indent=2)
+    # NEW (23): the release label travels inside model.tar.gz, so the endpoint can report which
+    # release answered (the workshop's modelVersion check after deployment and rollback).
+    with open(os.path.join(args.model_dir, "model-version.txt"), "w") as fh:
+        fh.write(args.model_version + "\n")
     print(json.dumps(metadata, indent=2))
 
 

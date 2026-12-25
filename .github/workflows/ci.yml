@@ -1,5 +1,4 @@
 # CI: runs on every push and pull request. Needs no AWS access, so it costs nothing.
-# The job that starts the SageMaker pipeline will be added here later.
 name: CI
 
 on:
@@ -14,22 +13,43 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7.0.1
         with:
-          python-version: "3.12"
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
           cache: pip
       - name: Install requirements
         run: pip install -r requirements.txt
       - name: Run tests (fabricated data only)
         run: pytest -v
 
+  # Adapted from the workshop's CI (MIT; see THIRD_PARTY_NOTICES.md): builds both Docker images and
+  # runs prepare -> train -> evaluate -> serve on fabricated data, exactly as SageMaker will.
+  container-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check shell scripts
+        shell: bash
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
+      - name: Test the training and serving containers
+        run: bash scripts/smoke-containers.sh
+
   secret-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0          # scan the whole history, not only the latest commit
+          persist-credentials: false
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # created by GitHub for each run; not one of your secrets

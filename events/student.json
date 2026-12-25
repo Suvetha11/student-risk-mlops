@@ -1,0 +1,10 @@
+{"instances": [{
+  "code_module": "BBB", "code_presentation": "2014J", "region": "Scotland",
+  "highest_education": "A Level or Equivalent", "imd_band": "20-30%",
+  "num_of_prev_attempts": 0, "studied_credits": 60,
+  "early_total_clicks": 182, "early_active_days": 9, "early_clicks_per_active_day": 20.2,
+  "early_max_clicks_day": 61, "early_engagement_span": 41, "early_unique_resources": 14,
+  "early_assessments_due": 2, "early_submission_count": 1, "early_missed_submissions": 1,
+  "early_late_submissions": 1, "early_avg_score": 48, "early_min_score": 48,
+  "early_weighted_avg": 48, "has_early_submission": 1
+}]}

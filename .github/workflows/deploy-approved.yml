@@ -1,0 +1,51 @@
+# Deployment pipeline, separate from the ML pipeline: deploys one APPROVED model version.
+# Started by hand (Actions > Deploy approved model > Run workflow) with the model package ARN.
+# Adapted from the workshop's .github/workflows/deploy-approved.yml (MIT; see THIRD_PARTY_NOTICES.md).
+# Signs in to AWS through GitHub OIDC: no AWS keys are stored in GitHub.
+name: Deploy approved model
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_package_arn:
+        description: Approved model package ARN (student-risk-registry/N)
+        type: string
+        required: true
+      rollback_demo:
+        description: Run the blue/green rollback drill against the existing endpoint
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: student-risk-sagemaker-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      WORKSHOP_ACCOUNT_ID: ${{ vars.WORKSHOP_ACCOUNT_ID }}
+      WORKSHOP_STACK: ${{ vars.WORKSHOP_STACK }}
+      AWS_MODEL_EXECUTION_ROLE_ARN: ${{ vars.AWS_MODEL_EXECUTION_ROLE_ARN }}
+      WORKSHOP_ROLLBACK_DEMO: ${{ inputs.rollback_demo }}
+      MODEL_PACKAGE_ARN: ${{ inputs.model_package_arn }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Assume the deployment role (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          allowed-account-ids: ${{ vars.WORKSHOP_ACCOUNT_ID }}
+      - name: Deploy and verify the approved model package
+        run: bash scripts/deploy-approved.sh "$MODEL_PACKAGE_ARN"

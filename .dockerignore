@@ -1,0 +1,5 @@
+# Only the Dockerfile, requirements-image.txt and src/ml are needed to build the images.
+# Everything else stays out, so data, secrets and Git history never end up in an image.
+*
+!requirements-image.txt
+!src/ml/*.py

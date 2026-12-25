@@ -238,3 +238,4 @@ data/processed/
 models/
 reports/
 *.joblib
+artifacts/

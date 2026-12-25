@@ -1,0 +1,10 @@
+# Exact versions installed in the Docker images (training and serving), so the model is trained,
+# evaluated and served with the same libraries. All have Linux wheels for Python 3.14.
+# requirements.txt (laptop and CI) is separate and left unpinned.
+lightgbm==4.6.0
+scikit-learn==1.9.1
+pandas==3.1.2
+numpy==2.5.4
+scipy==1.18.1
+joblib==1.6.0
+threadpoolctl==3.8.0

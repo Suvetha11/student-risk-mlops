@@ -1,6 +1,6 @@
-# Packages for running the scripts and tests on a laptop and in GitHub Actions.
-# scikit-learn is left unpinned on purpose: the deployed model is trained, evaluated and served inside
-# the SageMaker container with its own scikit-learn version, so laptop and container never share a model file.
+# Packages for running the scripts and tests on a laptop (Ubuntu/WSL) and in GitHub Actions.
+# Left unpinned on purpose: the deployed model is trained, evaluated and served inside the Docker
+# images, which pin their own versions in requirements-image.txt.
 scikit-learn
 pandas
 numpy
@@ -8,4 +8,3 @@ lightgbm==4.6.0
 pyyaml
 pytest
 boto3
-sagemaker

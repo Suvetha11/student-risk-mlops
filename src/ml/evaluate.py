@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import tarfile
+import tempfile
 
 import joblib
 import pandas as pd
@@ -29,8 +30,10 @@ def parse_args():
 
 def load_model(model_dir):
     # SageMaker hands the processing job model.tar.gz; unpack it if it is there.
+    # CHANGED (24): unpacked into a temporary folder, because the input folder may be read-only.
     tar_path = os.path.join(model_dir, "model.tar.gz")
     if os.path.exists(tar_path):
+        model_dir = tempfile.mkdtemp(prefix="model-")
         with tarfile.open(tar_path) as tar:
             if hasattr(tarfile, "data_filter"):      # safe extraction where Python supports it
                 tar.extractall(model_dir, filter="data")
@@ -58,11 +61,21 @@ def evaluate(model, meta, test):
         "accuracy": accuracy_score(y, pred),
     }
     return {
+        # NEW (25): the release label, so the evaluation report in the registry names its release.
+        "modelVersion": meta.get("model_version", "local"),
         "model_type": meta["model_type"],
         "training_job": meta["training_job"],
         "test_rows": int(len(test)),
         # Shape read by the pipeline: metrics.<name>.value
         "metrics": {k: {"value": round(float(v), 4)} for k, v in metrics.items()},
+        # NEW (25): the same numbers under SageMaker's standard names, so Studio shows them on the
+        # model version's page in the registry.
+        "binary_classification_metrics": {
+            "recall": {"value": round(float(metrics["at_risk_recall"]), 4)},
+            "precision": {"value": round(float(metrics["at_risk_precision"]), 4)},
+            "auc": {"value": round(float(metrics["roc_auc"]), 4)},
+            "accuracy": {"value": round(float(metrics["accuracy"]), 4)},
+        },
         "confusion_matrix": {"true_negative": int(tn), "false_positive": int(fp),
                              "false_negative": int(fn), "true_positive": int(tp)},
     }
