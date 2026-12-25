@@ -32,10 +32,10 @@ jobs:
       contents: read
       id-token: write
     env:
-      WORKSHOP_ACCOUNT_ID: ${{ vars.WORKSHOP_ACCOUNT_ID }}
-      WORKSHOP_STACK: ${{ vars.WORKSHOP_STACK }}
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      STACK_NAME: ${{ vars.STACK_NAME }}
       AWS_MODEL_EXECUTION_ROLE_ARN: ${{ vars.AWS_MODEL_EXECUTION_ROLE_ARN }}
-      WORKSHOP_ROLLBACK_DEMO: ${{ inputs.rollback_demo }}
+      ROLLBACK_DEMO: ${{ inputs.rollback_demo }}
       MODEL_PACKAGE_ARN: ${{ inputs.model_package_arn }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -46,6 +46,6 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-          allowed-account-ids: ${{ vars.WORKSHOP_ACCOUNT_ID }}
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
       - name: Deploy and verify the approved model package
         run: bash scripts/deploy-approved.sh "$MODEL_PACKAGE_ARN"

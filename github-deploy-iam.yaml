@@ -1,5 +1,5 @@
 # Adapted from rav94/sagemaker-ai-signal-to-action-workshop (MIT; see THIRD_PARTY_NOTICES.md).
-# Changed: default stack name only.
+# Changed: default stack name and output names (AwsAccountId, AwsRegion, StackName).
 AWSTemplateFormatVersion: '2010-09-09'
 Description: One-time GitHub OIDC deployment role and SageMaker serving role for student-risk
 Parameters:
@@ -213,9 +213,9 @@ Outputs:
     Value: !GetAtt GitHubDeployRole.Arn
   ModelExecutionRoleArn:
     Value: !GetAtt ServingModelRole.Arn
-  WorkshopAccountId:
+  AwsAccountId:
     Value: !Ref AWS::AccountId
-  WorkshopRegion:
+  AwsRegion:
     Value: !Ref AWS::Region
-  WorkshopStack:
+  StackName:
     Value: !Ref WorkshopStack

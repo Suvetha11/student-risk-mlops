@@ -12,10 +12,10 @@ if [[ "$#" != 1 || ! "$1" =~ $subject_pattern ]]; then
 fi
 : "${AWS_PROFILE:?Set AWS_PROFILE to your AWS CLI profile (for example student-risk)}"
 : "${AWS_REGION:?Set AWS_REGION (for example us-east-1)}"
-: "${WORKSHOP_ACCOUNT_ID:?Set WORKSHOP_ACCOUNT_ID to your 12-digit AWS account ID}"
+: "${AWS_ACCOUNT_ID:?Set AWS_ACCOUNT_ID to your 12-digit AWS account ID}"
 export AWS_PAGER=""
 
-stack="${WORKSHOP_STACK:-student-risk}"
+stack="${STACK_NAME:-student-risk}"
 if [[ ! "$stack" =~ ^[A-Za-z][A-Za-z0-9-]{0,53}$ ]]; then
   echo "Choose a CloudFormation base stack name of at most 54 characters." >&2
   exit 2
@@ -23,8 +23,8 @@ fi
 
 caller=$(aws sts get-caller-identity --query '[Account,Arn]' --output text)
 IFS=$'\t' read -r account caller_arn <<< "$caller"
-if [[ "$account" != "$WORKSHOP_ACCOUNT_ID" || "$caller_arn" != arn:* ]]; then
-  echo "AWS caller account does not match WORKSHOP_ACCOUNT_ID." >&2
+if [[ "$account" != "$AWS_ACCOUNT_ID" || "$caller_arn" != arn:* ]]; then
+  echo "AWS caller account does not match AWS_ACCOUNT_ID." >&2
   exit 2
 fi
 

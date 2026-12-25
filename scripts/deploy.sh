@@ -22,10 +22,10 @@ if [[ ! "$model_type" =~ ^(lightgbm|logreg|dummy)$ ]]; then
 fi
 : "${AWS_PROFILE:?Set AWS_PROFILE to your AWS CLI profile (for example student-risk)}"
 : "${AWS_REGION:?Set AWS_REGION (for example us-east-1)}"
-: "${WORKSHOP_ACCOUNT_ID:?Set WORKSHOP_ACCOUNT_ID to your 12-digit AWS account ID}"
+: "${AWS_ACCOUNT_ID:?Set AWS_ACCOUNT_ID to your 12-digit AWS account ID}"
 export AWS_PAGER=""
 
-stack="${WORKSHOP_STACK:-student-risk}"
+stack="${STACK_NAME:-student-risk}"
 if [[ ! "$stack" =~ ^[A-Za-z][A-Za-z0-9-]{0,53}$ ]]; then
   echo "Choose a CloudFormation base stack name of at most 54 characters." >&2
   exit 2
@@ -49,8 +49,8 @@ if ! "$python" -c 'import yaml' 2>/dev/null; then
 fi
 
 account=$(aws sts get-caller-identity --query Account --output text)
-if [[ "$account" != "$WORKSHOP_ACCOUNT_ID" ]]; then
-  echo "AWS caller account does not match WORKSHOP_ACCOUNT_ID." >&2
+if [[ "$account" != "$AWS_ACCOUNT_ID" ]]; then
+  echo "AWS caller account does not match AWS_ACCOUNT_ID." >&2
   exit 2
 fi
 docker info >/dev/null
@@ -105,9 +105,9 @@ definition=$(mktemp "${TMPDIR:-/tmp}/student-risk-pipeline.XXXXXX")
 trap 'rm -f -- "$definition"' EXIT
 "$python" scripts/pipeline-definition.py "$bucket" "$raw_uri" "$training_image" \
   "$serving_image" "$job_role" "$registry_stack" "$version" \
-  "${WORKSHOP_TRAINING_INSTANCE_TYPE:-ml.t3.large}" \
-  "${WORKSHOP_PROCESSING_INSTANCE_TYPE:-ml.t3.medium}" \
-  "${WORKSHOP_INSTANCE_TYPE:-ml.t2.medium}" \
+  "${TRAINING_INSTANCE_TYPE:-ml.t3.large}" \
+  "${PROCESSING_INSTANCE_TYPE:-ml.t3.medium}" \
+  "${SERVING_INSTANCE_TYPE:-ml.t2.medium}" \
   config/release_criteria.yaml > "$definition"
 definition_digest=$(sha256sum "$definition" | cut -d ' ' -f 1)
 definition_key="pipelines/$version/$definition_digest.json"

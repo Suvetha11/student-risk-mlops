@@ -13,15 +13,15 @@ if [[ "$#" != 1 ]]; then
 fi
 package_arn="$1"
 : "${AWS_REGION:?Set AWS_REGION (for example us-east-1)}"
-: "${WORKSHOP_ACCOUNT_ID:?Set WORKSHOP_ACCOUNT_ID to your 12-digit AWS account ID}"
+: "${AWS_ACCOUNT_ID:?Set AWS_ACCOUNT_ID to your 12-digit AWS account ID}"
 export AWS_PAGER=""
 
-stack="${WORKSHOP_STACK:-student-risk}"
+stack="${STACK_NAME:-student-risk}"
 registry_group="${stack}-registry"
 
 account=$(aws sts get-caller-identity --query Account --output text)
-if [[ "$account" != "$WORKSHOP_ACCOUNT_ID" ]]; then
-  echo "AWS caller account does not match WORKSHOP_ACCOUNT_ID." >&2
+if [[ "$account" != "$AWS_ACCOUNT_ID" ]]; then
+  echo "AWS caller account does not match AWS_ACCOUNT_ID." >&2
   exit 2
 fi
 package_number="${package_arn##*/}"
@@ -146,7 +146,7 @@ verify_unsigned_refused() {
   printf 'Unsigned request refused: HTTP %s %s\n' "$code" "$(head -c 200 "$scratch/unsigned.json")"
 }
 
-if [[ "${WORKSHOP_ROLLBACK_DEMO:-false}" != true ]]; then
+if [[ "${ROLLBACK_DEMO:-false}" != true ]]; then
   deploy_endpoint EnableDeploymentGuardrails=false RollbackArtifactKey= || {
     aws cloudformation describe-stack-events --stack-name "$stack" --max-items 30 \
       --query "StackEvents[?ResourceStatus=='CREATE_FAILED' || ResourceStatus=='UPDATE_FAILED'].[LogicalResourceId,ResourceStatus,ResourceStatusReason]" \

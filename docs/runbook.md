@@ -32,7 +32,7 @@ source .venv/bin/activate
 uv pip install -r requirements.txt
 ```
 
-Settings: `cp .env.example .env`, put your 12-digit account ID in `WORKSHOP_ACCOUNT_ID`, then load it
+Settings: copy `.env.example` to `.env` and put your 12-digit account ID in `AWS_ACCOUNT_ID`, then load it
 in every new terminal:
 
 ```bash
@@ -127,9 +127,9 @@ In GitHub: **Settings → Secrets and variables → Actions → Variables**, add
 |---|---|
 | `AWS_DEPLOY_ROLE_ARN` | `GitHubDeployRoleArn` |
 | `AWS_MODEL_EXECUTION_ROLE_ARN` | `ModelExecutionRoleArn` |
-| `AWS_REGION` | `WorkshopRegion` |
-| `WORKSHOP_ACCOUNT_ID` | `WorkshopAccountId` |
-| `WORKSHOP_STACK` | `WorkshopStack` |
+| `AWS_REGION` | `AwsRegion` |
+| `AWS_ACCOUNT_ID` | `AwsAccountId` |
+| `STACK_NAME` | `StackName` |
 
 These are variables, not secrets: none of them is a credential.
 
