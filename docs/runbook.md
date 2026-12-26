@@ -192,6 +192,7 @@ for arn in $(aws sagemaker list-model-packages --model-package-group-name studen
 done
 aws cloudformation delete-stack --stack-name student-risk-registry && aws cloudformation wait stack-delete-complete --stack-name student-risk-registry
 aws cloudformation delete-stack --stack-name student-risk-github-iam && aws cloudformation wait stack-delete-complete --stack-name student-risk-github-iam
+aws cloudformation delete-stack --stack-name student-risk-guardrail && aws cloudformation wait stack-delete-complete --stack-name student-risk-guardrail
 bucket=$(aws cloudformation describe-stacks --stack-name student-risk-assets \
   --query "Stacks[0].Outputs[?OutputKey=='ArtifactBucket'].OutputValue | [0]" --output text) && echo "$bucket"
 aws s3 rm "s3://$bucket" --recursive

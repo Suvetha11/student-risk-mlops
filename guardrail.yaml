@@ -1,0 +1,104 @@
+# Bedrock guardrail for the tutor-note app (Part B).
+# Pattern adapted from the Bedrock workshop's template.yaml (rav94/ai-signal-insight-action-workshop,
+# MIT; see THIRD_PARTY_NOTICES.md). Changed for this project: personal data is ANONYMIZED on input
+# (masked, so the request can still go ahead) instead of blocked, and BLOCKED on output; a regex
+# masks student ID numbers; a prompt-attack filter and a word filter for harsh, judgemental language
+# were added.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Bedrock guardrail that masks personal data before the model and blocks unsafe drafts
+
+Parameters:
+  PolicyRevision:
+    Type: String
+    Default: '1'
+    Description: Increase whenever the policy below changes, so a new numbered version is published.
+
+Resources:
+  TutorNoteGuardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub '${AWS::StackName}'
+      Description: Masks student personal data in tutor notes and blocks unsafe or harsh outreach drafts.
+      BlockedInputMessaging: Blocked by the student-risk guardrail. The tutor notes contain content that cannot be sent to the model.
+      BlockedOutputsMessaging: Blocked by the student-risk guardrail. The draft contained unsafe content.
+
+      ContentPolicyConfig:
+        FiltersConfig:
+          - Type: HATE
+            InputStrength: MEDIUM
+            OutputStrength: MEDIUM
+          - Type: INSULTS
+            InputStrength: MEDIUM
+            OutputStrength: MEDIUM
+          - Type: SEXUAL
+            InputStrength: HIGH
+            OutputStrength: HIGH
+          - Type: VIOLENCE
+            InputStrength: HIGH
+            OutputStrength: HIGH
+          - Type: MISCONDUCT
+            InputStrength: MEDIUM
+            OutputStrength: MEDIUM
+          - Type: PROMPT_ATTACK
+            InputStrength: HIGH
+            OutputStrength: NONE
+
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - Type: NAME
+            Action: ANONYMIZE
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+          - Type: EMAIL
+            Action: ANONYMIZE
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+          - Type: PHONE
+            Action: ANONYMIZE
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+          - Type: ADDRESS
+            Action: ANONYMIZE
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+        RegexesConfig:
+          - Name: STUDENT_ID
+            Description: Seven-digit student identification numbers
+            Pattern: '\b[0-9]{7}\b'
+            Action: ANONYMIZE
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+
+      WordPolicyConfig:
+        ManagedWordListsConfig:
+          - Type: PROFANITY
+        WordsConfig:
+          - Text: lazy
+          - Text: hopeless
+          - Text: worthless
+          - Text: useless
+          - Text: kicked out
+
+  TutorNoteGuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      Description: !Sub 'Tutor-note guardrail policy revision ${PolicyRevision}'
+      GuardrailIdentifier: !GetAtt TutorNoteGuardrail.GuardrailId
+
+Outputs:
+  GuardrailId:
+    Value: !GetAtt TutorNoteGuardrailVersion.GuardrailId
+  GuardrailVersion:
+    Value: !GetAtt TutorNoteGuardrailVersion.Version
+  GuardrailArn:
+    Value: !GetAtt TutorNoteGuardrail.GuardrailArn
