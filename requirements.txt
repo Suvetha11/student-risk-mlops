@@ -7,4 +7,4 @@ numpy
 lightgbm==4.6.0
 pyyaml
 pytest
-boto3
+boto3[crt]
