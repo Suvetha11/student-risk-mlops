@@ -45,7 +45,7 @@ aws sts get-caller-identity                     # must show user/suvetha-admin
 ## 1. Local checks (free)
 
 ```bash
-pytest -v                          # 23 tests on fabricated data, including the gate rejecting a dummy model
+pytest -v                          # 66 tests on fabricated data (25 Part A, 41 Part B), including the gate rejecting a dummy model
 bash scripts/smoke-containers.sh   # builds both images; prepare -> train -> evaluate -> serve on fabricated data
 ```
 

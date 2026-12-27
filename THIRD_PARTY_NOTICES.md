@@ -88,3 +88,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+Architecture diagram icons: AWS Architecture Icons, taken from the SageMaker workshop file docs/architecture/aws/serving-aws.drawio (MIT licence, Copyright (c) 2026 Ravindu Fernando).

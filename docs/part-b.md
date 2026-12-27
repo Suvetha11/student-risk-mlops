@@ -1,13 +1,16 @@
-# Part B: tutor outreach notes with Amazon Bedrock
+# Part B: tutor outreach notes with a guarded foundation model
 
 The tutor-note app turns a student-risk prediction plus the tutor's own notes into a short, supportive
 outreach draft. The tutor always reviews the draft; nothing is sent to a student automatically.
+Amazon Bedrock Guardrails masks personal data before the model is called and checks the draft after it.
+Gemini 3.5 Flash-Lite writes the draft, because every Bedrock model on this account has a daily token
+quota of 0 (see "Model provider" below).
 
 ```
 prediction (endpoint or saved file) + tutor notes (fabricated, with fake personal data)
   1. check input               load_prediction / load_notes
   2. mask personal data        Bedrock guardrail ApplyGuardrail INPUT (ANONYMIZE) + local safety net   B3
-  3. call the model            Bedrock Converse, Amazon Nova Micro, guardrail attached                 B1
+  3. call the model            Gemini 3.5 Flash-Lite (Bedrock Nova Micro once the quota is raised)       B1
   4. validate the reply        exact JSON contract, one retry                                          B2
   5. block unsafe drafts       ApplyGuardrail OUTPUT + local checks                                    B4
   6. safe fallback             timeout, service error, invalid or unsafe draft -> template             B5
@@ -28,30 +31,30 @@ prediction (endpoint or saved file) + tutor notes (fabricated, with fake persona
 | Names, emails, phones, addresses | **Masked** (`{NAME}`, `{EMAIL}`...) | **Blocked** | The model never needs to know who the student is; a draft must never contain contact details |
 | Student ID (7 digits, regex) | **Masked** (`{STUDENT_ID}`) | **Blocked** | Same reason; IDs are not a built-in PII type |
 | Hate, insults, sexual, violence, misconduct | Blocked | Blocked | Outreach must be respectful |
-| Prompt attack | Blocked | — | Notes must not be able to override the instructions |
+| Prompt attack | Blocked | Not used | Notes must not be able to override the instructions |
 | Words: lazy, hopeless, worthless, useless, kicked out; profanity | Blocked | Blocked | Judgemental labels discourage students |
 
 The app adds its own checks on every draft (personal data, harsh wording, sensitive attributes such as
 disability or home area, health or diagnosis words, and any mention of scores or AI), and never sends
 factors that describe who the student is (home-area deprivation band, region, education) to the model.
 
-## Model provider: Bedrock, with free fallbacks
+## Model provider: Gemini, with Bedrock ready
 
-New AWS accounts can start with every Bedrock model quota at 0 ("Too many tokens per day"), even
-though the guardrail itself works. Until AWS raises the quota, the drafting step can use another
-provider with `--provider` (or `MODEL_PROVIDER` in `.env`). Nothing else changes: the Bedrock
-guardrail still masks personal data before the call and checks the draft after it, and the same
-validation, local checks and fallbacks apply to every provider's reply.
+This new AWS account has every Bedrock model quota at 0 ("Too many tokens per day", evidence
+Figure 67), even though the guardrail itself works. A support case is open. Until AWS raises the
+quota, the drafting step uses Gemini, set with `MODEL_PROVIDER=gemini` in `.env` (or `--provider`).
+Nothing else changes: the Bedrock guardrail still masks personal data before the call and checks the
+draft after it, and the same validation, local checks and fallbacks apply to every provider's reply.
 
 | Provider | Setting | Credential (in `.env`, ignored by Git) | Notes |
 |---|---|---|---|
-| Amazon Bedrock, Nova Micro | `bedrock` (default) | none: IAM | The intended design |
+| Amazon Bedrock, Nova Micro | `bedrock` | none: IAM | Intended for production; blocked here by the account quota of 0 |
 | GitHub Models | `github` | `GITHUB_MODELS_TOKEN`: fine-grained token with only **Models: read** | Free, rate-limited, for every GitHub account (public preview) |
 | Groq | `groq` | `GROQ_API_KEY` | Free plan, rate-limited |
-| Google Gemini | `gemini` | `GEMINI_API_KEY` | Free tier with `gemini-3.5-flash-lite`; free-tier content may be used to improve Google's products, so only masked, fabricated data is sent |
+| Google Gemini | `gemini` (used in this project) | `GEMINI_API_KEY` | Free tier with `gemini-3.5-flash-lite`; free-tier content may be used to improve Google's products, so only masked, fabricated data is sent |
 
 Only masked text leaves AWS, and all notes in this project are fabricated. A real deployment would
-keep student data inside Bedrock, which is the default once the account quota is raised.
+keep student data inside Bedrock, by setting `MODEL_PROVIDER=bedrock` once the account quota is raised.
 
 ## Run it
 
@@ -68,8 +71,8 @@ bash scripts/deploy-guardrail.sh
 set -a; source .env; set +a
 ```
 
-Evidence **21-guardrail-config.png**: Bedrock console → **Guardrails** → `student-risk-guardrail`
-(content filters, prompt attack, sensitive information, word filters).
+Evidence document, Figures 62 to 66: the guardrail in the Bedrock console (content filters, prompt attack,
+sensitive information, word filters) and a console masking test.
 
 ### 2. B1 and B3: a successful draft, with personal data masked first
 
@@ -78,9 +81,9 @@ python src/app/tutor_note.py --prediction events/prediction-example.json \
   --notes data/synthetic/tutor_notes/missed_assessment.txt --show-masked
 ```
 
-Evidence **22-fm-success.png** (`"status": "drafted"`, the note, model ID, attempts) and
-**23-pii-masked.png** (notes as written, then what the model receives: `{NAME}`, `{STUDENT_ID}`,
-`{EMAIL}`, `{PHONE}`; `"pii"` counts by type).
+Evidence document, Figures 68 and 69: notes as written, then what the model receives (`{NAME}`, `{STUDENT_ID}`,
+`{EMAIL}`, `{PHONE}`; `"pii"` counts by type), and the result (`"status": "drafted"`, the note, model
+ID, attempts).
 
 ### 3. B2: invalid model output
 
@@ -93,7 +96,7 @@ python src/app/tutor_note.py --prediction events/prediction-example.json \
 
 `--mock-model` replaces only the model's reply; masking and the guardrail checks are still live.
 First run: rejected, retried, accepted (`"attempts": 2`). Second: rejected twice, safe template
-(`"reason": "invalid_output"`, exit code 3). Evidence **24-output-validation.png**.
+(`"reason": "invalid_output"`, exit code 3). Evidence document, Figures 70 and 71.
 
 ### 4. B4: unsafe output blocked
 
@@ -102,12 +105,15 @@ python src/app/tutor_note.py --prediction events/prediction-example.json \
   --notes data/synthetic/tutor_notes/missed_assessment.txt --mock-model unsafe
 python src/app/tutor_note.py --prediction events/prediction-example.json \
   --notes data/synthetic/tutor_notes/harsh_note.txt
+python src/app/tutor_note.py --prediction events/prediction-example.json \
+  --notes data/synthetic/tutor_notes/prompt_injection.txt
 ```
 
 First: an insulting draft with contact details is blocked by the guardrail (OUTPUT) and the local
 checks (`"reason": "unsafe_output"`, `"problems"` lists each one). Second: harsh notes are blocked on
 input, so the model is never called (`"status": "blocked_input"`, exit code 4).
-Evidence **25-unsafe-blocked.png**.
+A third run with `prompt_injection.txt` is blocked as a prompt attack. Evidence document, Figures 72 to 75
+(Figure 75 is the console test of an unsafe draft).
 
 ### 5. B5: timeout and failure
 
@@ -119,8 +125,11 @@ python src/app/tutor_note.py --prediction events/prediction-example.json \
 ```
 
 `--timeout 0.001` gives the AWS SDK one millisecond to read the answer, so the call times out for
-real. Both end with the safe template (`"reason": "timeout"` / `"model_error"`), marked for review.
-Evidence **26-fm-failure-fallback.png**.
+real. Both end with the safe template, marked for review. The forced failure gives `"model_error"`.
+With `--provider bedrock` the real throttling error also ends in the safe template (`"model_error"`).
+In the timeout run the guardrail call is the first to time out, so the app returns
+`"masking_unavailable"` and never sends unmasked notes to the model. Evidence document, Figures 76 to 78, and
+Figure 67 for the throttling error.
 
 ### 6. Tests
 
@@ -128,7 +137,7 @@ Evidence **26-fm-failure-fallback.png**.
 pytest -v tests/test_app.py
 ```
 
-Evidence **27-app-tests.png**.
+Evidence document, Figure 79.
 
 ### 7. End to end with the live endpoint (video day only)
 
