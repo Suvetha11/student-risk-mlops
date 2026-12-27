@@ -1,7 +1,5 @@
 # Deploying an Early Student-Risk Prediction Model on AWS with MLOps and Safe Foundation Model Integration
 
-Applied AI Deployment Assessment, November 2026.
-
 A LightGBM model trained on the Open University Learning Analytics Dataset (OULAD) flags students who are likely to fail or withdraw, using what is known by day 70 of a module. **Part A** puts the model through an automated SageMaker pipeline, a release gate, a model registry with human approval and a separate CI/CD deployment to an authenticated endpoint with automatic rollback. **Part B** adds a foundation model that drafts a supportive outreach note for the tutor, with personal data masked first by Amazon Bedrock Guardrails and every draft checked before a tutor sees it.
 
 | Document | What it covers |
@@ -9,7 +7,7 @@ A LightGBM model trained on the Open University Learning Analytics Dataset (OULA
 | [Technical decision note](docs/decision-note.md) | The one-page note on design, release criteria, safety, failure handling and rollback, with appendices |
 | [Runbook](docs/runbook.md) | Part A step by step: setup, release, gate test, approval, deployment, rollback drill, clean-up |
 | [Part B guide](docs/part-b.md) | The tutor note app, the guardrail policy and how to run every Part B test |
-| [Evidence document](docs/evidence/Evidence_Document.docx) | 80 screenshots in order, each with a short note |
+| [Evidence document](docs/evidence/Evidence_Document.pdf) | 80 screenshots in order, each with a short note |
 | Demo video | **[add video link]** |
 
 ## Architecture
