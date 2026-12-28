@@ -41,8 +41,8 @@ factors that describe who the student is (home-area deprivation band, region, ed
 ## Model provider: Gemini, with Bedrock ready
 
 This new AWS account has every Bedrock model quota at 0 ("Too many tokens per day", evidence
-Figure 67), even though the guardrail itself works. A support case is open. Until AWS raises the
-quota, the drafting step uses Gemini, set with `MODEL_PROVIDER=gemini` in `.env` (or `--provider`).
+Figure 67), even though the guardrail itself works. AWS resolved my support case without raising the quota. Until it is raised,
+the drafting step uses Gemini, set with `MODEL_PROVIDER=gemini` in `.env` (or `--provider`).
 Nothing else changes: the Bedrock guardrail still masks personal data before the call and checks the
 draft after it, and the same validation, local checks and fallbacks apply to every provider's reply.
 

@@ -18,11 +18,11 @@ A LightGBM model trained on the Open University Learning Analytics Dataset (OULA
 - **GitHub:** CI runs the tests, a container test and a secret scan on every push. A separate, manual workflow deploys an approved model through OIDC, with no AWS keys stored in GitHub.
 - **Tutor note app:** gets a prediction from the endpoint, masks the tutor's notes with Bedrock Guardrails, asks Gemini for a JSON draft, validates it and checks it again before a tutor reviews it.
 
-The numbered steps in the diagram are explained in Appendix A of the [decision note](docs/268410E_Technical_Decision_Note.pdf).
+The numbered steps in the diagram are explained in Appendix B of the [decision note](docs/268410E_Technical_Decision_Note.pdf).
 
 ## Release criteria
 
-A model is registered only if it passes all three minimums on a held-out test set split by student. The reasons are in [config/release_criteria.yaml](config/release_criteria.yaml) and Appendix B of the decision note.
+A model is registered only if it passes all three minimums on a held-out test set split by student. The reasons are in [config/release_criteria.yaml](config/release_criteria.yaml) and Appendix D of the decision note.
 
 | Metric | Minimum | LightGBM (deployed) | Dummy model |
 | --- | --- | --- | --- |
@@ -99,7 +99,7 @@ The other Part B runs (invalid output, unsafe output, harsh notes, prompt inject
 
 The Part A deployment structure is adapted from the [SageMaker AI signal-to-action workshop](https://github.com/rav94/sagemaker-ai-signal-to-action-workshop) and the Part B model-calling pattern from the [AI signal insight action workshop](https://github.com/rav94/ai-signal-insight-action-workshop), both MIT licensed. Every adapted file says so in its header, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists each file and what changed.
 
-The data preparation and LightGBM model build on an earlier use case I developed on OULAD. This project adds the release criteria and gate, the pipeline, the model registry and approval, CI/CD, the endpoint checks, the rollback drill and the guarded foundation model app. Appendix G of the [decision note](docs/268410E_Technical_Decision_Note.pdf) lists my own contributions in detail.
+The data preparation and LightGBM model build on an earlier use case I developed on OULAD. This project adds the release criteria and gate, the pipeline, the model registry and approval, CI/CD, the endpoint checks, the rollback drill and the guarded foundation model app. Appendix E of the [decision note](docs/268410E_Technical_Decision_Note.pdf) lists my own contributions in detail.
 
 ## Clean-up
 
