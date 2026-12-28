@@ -4,11 +4,11 @@ A LightGBM model trained on the Open University Learning Analytics Dataset (OULA
 
 | Document | What it covers |
 | --- | --- |
-| [Technical decision note](docs/decision-note.md) | The one-page note on design, release criteria, safety, failure handling and rollback, with appendices |
+| [Technical decision note](docs/268410E_Technical_Decision_Note.pdf) | The one-page note on design, release criteria, safety, failure handling and rollback, with appendices |
 | [Runbook](docs/runbook.md) | Part A step by step: setup, release, gate test, approval, deployment, rollback drill, clean-up |
 | [Part B guide](docs/part-b.md) | The tutor note app, the guardrail policy and how to run every Part B test |
 | [Evidence document](docs/evidence/Evidence_Document.pdf) | 80 screenshots in order, each with a short note |
-| Demo video | **[add video link]** |
+| Demo video | [Watch the demo video](https://youtu.be/PASTE-YOUR-ID-HERE) |
 
 ## Architecture
 
@@ -18,7 +18,7 @@ A LightGBM model trained on the Open University Learning Analytics Dataset (OULA
 - **GitHub:** CI runs the tests, a container test and a secret scan on every push. A separate, manual workflow deploys an approved model through OIDC, with no AWS keys stored in GitHub.
 - **Tutor note app:** gets a prediction from the endpoint, masks the tutor's notes with Bedrock Guardrails, asks Gemini for a JSON draft, validates it and checks it again before a tutor reviews it.
 
-The numbered steps in the diagram are explained in Appendix A of the [decision note](docs/decision-note.md).
+The numbered steps in the diagram are explained in Appendix A of the [decision note](docs/268410E_Technical_Decision_Note.pdf).
 
 ## Release criteria
 
@@ -99,7 +99,7 @@ The other Part B runs (invalid output, unsafe output, harsh notes, prompt inject
 
 The Part A deployment structure is adapted from the [SageMaker AI signal-to-action workshop](https://github.com/rav94/sagemaker-ai-signal-to-action-workshop) and the Part B model-calling pattern from the [AI signal insight action workshop](https://github.com/rav94/ai-signal-insight-action-workshop), both MIT licensed. Every adapted file says so in its header, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists each file and what changed.
 
-The data preparation and LightGBM model build on an earlier use case I developed on OULAD. This project adds the release criteria and gate, the pipeline, the model registry and approval, CI/CD, the endpoint checks, the rollback drill and the guarded foundation model app. Appendix G of the [decision note](docs/decision-note.md) lists my own contributions in detail.
+The data preparation and LightGBM model build on an earlier use case I developed on OULAD. This project adds the release criteria and gate, the pipeline, the model registry and approval, CI/CD, the endpoint checks, the rollback drill and the guarded foundation model app. Appendix G of the [decision note](docs/268410E_Technical_Decision_Note.pdf) lists my own contributions in detail.
 
 ## Clean-up
 
