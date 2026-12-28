@@ -8,7 +8,7 @@ A LightGBM model trained on the Open University Learning Analytics Dataset (OULA
 | [Runbook](docs/runbook.md) | Part A step by step: setup, release, gate test, approval, deployment, rollback drill, clean-up |
 | [Part B guide](docs/part-b.md) | The tutor note app, the guardrail policy and how to run every Part B test |
 | [Evidence document](docs/evidence/Evidence_Document.pdf) | 80 screenshots in order, each with a short note |
-| Demo video | [Watch the demo video](https://youtu.be/UP0Z3ul13Xw) |
+| Demo video | [Watch the demo video](https://youtu.be/XeNv58JqLEw) |
 
 ## Architecture
 
